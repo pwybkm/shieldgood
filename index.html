@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMW Z4 M Sport 프리미엄 PPF 실시간 견적 시스템</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans KR & Montserrat) -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                        montserrat: ['Montserrat', 'sans-serif'],
+                    },
+                    colors: {
+                        bmwBlue: '#0066b2',
+                        bmwMBlue: '#1c3f94',
+                        bmwMRed: '#d12630',
+                        bmwDark: '#0f172a',
+                        bmwGray: '#1e293b',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0b0f19;
+            color: #f1f5f9;
+        }
+        .text-glow {
+            text-shadow: 0 0 10px rgba(34, 211, 238, 0.6);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* HUD Car SVG Styling */
+        .car-part-path {
+            fill: #1e293b;
+            stroke: #475569;
+            stroke-width: 1.5;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .car-part-path:hover {
+            fill: #334155;
+            stroke: #22d3ee;
+        }
+        .car-part-path.activated {
+            fill: rgba(34, 211, 238, 0.35) !important;
+            stroke: #22d3ee !important;
+            filter: drop-shadow(0px 0px 6px rgba(34, 211, 238, 0.7));
+        }
+
+        /* Sprite cropping for image_93f2ba.png (2nd image) */
+        .cad-pattern-sprite {
+            background-image: url('image_93f2ba.png');
+            background-repeat: no-repeat;
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        /* Print styling optimized for neat A4 PDF saving */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                background-color: #ffffff !important;
+                border: 1px solid #cbd5e1 !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+            }
+            .print-text-dark {
+                color: #0f172a !important;
+            }
+            .car-part-path.activated {
+                fill: #cbd5e1 !important;
+                stroke: #0f172a !important;
+            }
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden min-h-screen flex flex-col justify-between py-10 px-4 sm:px-6 lg:px-8">
+
+    <!-- MAIN DASHBOARD CONTAINER -->
+    <main class="max-w-7xl mx-auto w-full my-auto">
+        
+        <!-- Header Text (image_9deba1.png Top Section) -->
+        <div class="text-center mb-10">
+            <span class="inline-flex items-center space-x-2 bg-cyan-500/10 border border-cyan-400/20 px-3 py-1.5 rounded-full text-xs font-bold text-cyan-400 tracking-wider uppercase mb-3">
+                <i class="fa-solid fa-car-burst"></i>
+                <span>VISUAL CAR LOCATOR & QUOTE</span>
+            </span>
+            <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">차량 매핑 시각화 및 실시간 견적</h1>
+            <p class="text-sm sm:text-base text-slate-400 mt-3 max-w-2xl mx-auto font-light">
+                필요한 부위만 개별 단품 구매도 가능하며, 전체 패키지 선택 시 최대 <span class="text-cyan-400 font-bold">25% 할인 혜택</span>이 적용됩니다.
+            </p>
+        </div>
+
+        <!-- 2-Column Split Dashboard layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT COLUMN (7/12 width): Parts Checklist with dynamic image_93f2ba.png CAD pattern rendering -->
+            <div class="lg:col-span-7 space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-sm font-bold text-slate-400 uppercase tracking-wider">파츠 선택 리스트</span>
+                    <div class="flex gap-4 text-xs font-semibold">
+                        <button onclick="selectAllParts(true)" class="text-cyan-400 hover:text-cyan-300 transition-colors">전체 부위 선택</button>
+                        <span class="text-slate-700">|</span>
+                        <button onclick="selectAllParts(false)" class="text-slate-500 hover:text-slate-400 transition-colors">전체 선택 해제</button>
+                    </div>
+                </div>
+
+                <div id="parts-container" class="space-y-3">
+                    <!-- Dynamic Checklist items with built-in CAD patterns will be injected here via JS -->
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN (5/12 width): HUD Diagram & Pricing calculation Card -->
+            <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-10">
+                
+                <!-- 1. Interactive HUD Vector Map Card -->
+                <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-5 shadow-2xl print-card">
+                    <span class="text-xs font-bold text-cyan-400 uppercase tracking-wider block mb-4 flex items-center gap-1.5 print-text-dark">
+                        <i class="fa-solid fa-satellite-dish animate-pulse text-cyan-400"></i> G29 M-SPORT 시공 위치 다이어그램 (클릭 연동)
+                    </span>
+                    
+                    <!-- HUD SVG Blueprint -->
+                    <div class="relative w-full aspect-[16/9] flex items-center justify-center bg-slate-950/80 border border-slate-800/60 rounded-xl p-2 print-card">
+                        <svg viewBox="0 0 540 280" class="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Front View of Roadster -->
+                            <g id="front-car-hud" transform="translate(40, 45)">
+                                <text x="80" y="-15" fill="#64748b" font-family="Montserrat" font-size="10" font-weight="bold" text-anchor="middle">FRONT-VIEW</text>
+                                <!-- Car Silhouette -->
+                                <path d="M 15 130 C 15 110, 30 100, 45 90 C 50 70, 60 55, 80 55 C 100 55, 110 70, 115 90 C 130 100, 145 110, 145 130 L 140 155 L 20 155 Z" fill="none" stroke="#334155" stroke-width="1.5" />
+                                <path d="M 15 130 Q 80 135 145 130" fill="none" stroke="#334155" stroke-width="1" />
+                                <!-- Windshield -->
+                                <path d="M 45 90 C 45 90, 80 84, 115 90 L 105 108 L 55 108 Z" fill="none" stroke="#334155" stroke-width="1" />
+                                
+                                <!-- Interactive Parts -->
+                                <path id="car-hud-hood" onclick="togglePart('hood')" class="car-part-path" d="M 45 108 L 115 108 C 112 122, 115 135, 105 142 L 55 142 C 45 135, 48 122, 45 108 Z" title="본네트" />
+                                <path id="car-hud-headlamp-l" onclick="togglePart('headlamp')" class="car-part-path" d="M 18 122 Q 33 124 38 116 Q 30 114 18 122 Z" title="헤드램프 (좌)" />
+                                <path id="car-hud-headlamp-r" onclick="togglePart('headlamp')" class="car-part-path" d="M 142 122 Q 127 124 122 116 Q 130 114 142 122 Z" title="헤드램프 (우)" />
+                                <path id="car-hud-bumper-l" onclick="togglePart('bumper')" class="car-part-path" d="M 15 130 L 40 132 L 35 155 L 18 152 Z" title="범퍼 코너 (좌)" />
+                                <path id="car-hud-bumper-r" onclick="togglePart('bumper')" class="car-part-path" d="M 145 130 L 120 132 L 125 155 L 142 152 Z" title="범퍼 코너 (우)" />
+                                <path id="car-hud-mirror-l" onclick="togglePart('mirror')" class="car-part-path" d="M 28 92 C 20 90, 20 98, 28 98 Z" title="사이드미러 (좌)" />
+                                <path id="car-hud-mirror-r" onclick="togglePart('mirror')" class="car-part-path" d="M 132 92 C 140 90, 140 98, 132 98 Z" title="사이드미러 (우)" />
+                                <path id="car-hud-pillar" onclick="togglePart('pillar')" class="car-part-path" d="M 42 90 L 46 90 L 56 108 L 52 108 Z M 118 90 L 114 90 L 104 108 L 108 108 Z" title="필러 라인" />
+                            </g>
+
+                            <!-- Side View of Roadster -->
+                            <g id="side-car-hud" transform="translate(250, 45)">
+                                <text x="120" y="-15" fill="#64748b" font-family="Montserrat" font-size="10" font-weight="bold" text-anchor="middle">SIDE-VIEW</text>
+                                <line x1="0" y1="155" x2="250" y2="155" stroke="#1e293b" stroke-width="2" />
+                                <path d="M 5 135 Q 12 115 30 112 Q 55 110 75 88 Q 110 84 135 84 C 150 84, 175 80, 195 95 C 220 102, 235 110, 245 130 C 248 142, 240 152, 230 152 C 200 152, 200 152, 190 152 Q 185 130 165 130 Q 145 130 140 152 L 80 152 Q 75 130 55 130 Q 35 130 30 152 L 15 152 Q 5 152 5 135 Z" fill="none" stroke="#334155" stroke-width="1.5" />
+                                <circle cx="55" cy="144" r="18" fill="none" stroke="#1e293b" stroke-width="3" />
+                                <circle cx="165" cy="144" r="18" fill="none" stroke="#1e293b" stroke-width="3" />
+                                <path d="M 100 88 C 120 86, 138 86, 150 96 L 140 112 L 102 112 Z" fill="none" stroke="#334155" stroke-width="1" />
+                                
+                                <!-- Side Interactive Parts -->
+                                <path id="car-hud-side-hood" onclick="togglePart('hood')" class="car-part-path" d="M 10 120 Q 25 113 42 112 L 72 114 L 68 128 L 10 126 Z" title="본네트 측면" />
+                                <path id="car-hud-side-mirror" onclick="togglePart('mirror')" class="car-part-path" d="M 88 98 Q 94 94 98 98 L 94 104 Z" title="사이드미러 측면" />
+                                <circle id="car-hud-side-gascap" onclick="togglePart('gascap')" cx="218" cy="112" r="7" class="car-part-path" title="주유구 커버" />
+                                <path id="car-hud-side-doorcup" onclick="togglePart('doorcup')" class="car-part-path" d="M 146 106 Q 152 106 150 111 Q 144 111 146 106 Z" title="도어컵" />
+                                <path id="car-hud-side-doorlow" onclick="togglePart('doorlow')" class="car-part-path" d="M 80 142 L 140 142 L 138 149 L 82 149 Z" title="도어 하단 가니쉬" />
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="mt-2.5 text-center no-print">
+                        <span class="text-[10px] text-slate-500">💡 차량 그래픽 부위를 클릭해도 목록 선택 항목과 연동되어 편리합니다.</span>
+                    </div>
+                </div>
+
+                <!-- 2. Price breakdown Card (image_9deba1.png Bottom Section) -->
+                <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-6 shadow-2xl print-card">
+                    <div class="border-b border-slate-800 pb-5 mb-5 print-text-dark">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-widest">선택한 패키지 실시간 계산</span>
+                        <h4 class="text-lg font-black text-white mt-1">Z4 M Sport (G29) PPF 키트</h4>
+                    </div>
+
+                    <!-- Summary lines -->
+                    <div class="space-y-3.5 mb-6 text-sm">
+                        <div class="text-slate-400 flex justify-between">
+                            <span>선택 부위 수</span>
+                            <span id="selected-count" class="font-bold text-white print-text-dark">0개 부위</span>
+                        </div>
+                        <div class="text-slate-400 flex justify-between">
+                            <span>정상가 총합</span>
+                            <span id="original-price" class="font-bold text-slate-300 print-text-dark">0원</span>
+                        </div>
+                        <div class="text-slate-400 flex justify-between items-center">
+                            <span>패키지 결합 할인 혜택</span>
+                            <span id="discount-amount" class="font-bold text-red-400 bg-red-500/10 px-2.5 py-0.5 rounded border border-red-500/20">-0원 (0%)</span>
+                        </div>
+                    </div>
+
+                    <!-- Final Large Price Box -->
+                    <div class="bg-slate-950/80 border border-slate-800/60 rounded-xl p-5 mb-6 text-center print-card">
+                        <span class="text-xs text-slate-500 block mb-1">최종 빌드업 견적가</span>
+                        <span id="final-price" class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400 font-montserrat text-glow print-text-dark">0원</span>
+                        <p class="text-[10px] text-slate-500 mt-2">※ 시공 보조 윤활용 이지 스프레이, 전용 우레탄 헤라 포함가</p>
+                    </div>
+
+                    <!-- Print and Save PDF trigger (Keep only this button, remove consultation) -->
+                    <button onclick="window.print()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-4 rounded-xl transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 shadow-lg shadow-cyan-500/15 flex items-center justify-center gap-2 no-print">
+                        <i class="fa-solid fa-print"></i> 📋 현재 맞춤 견적서 출력 / PDF 저장
+                    </button>
+
+                    <!-- Bottom assurances -->
+                    <div class="mt-6 pt-5 border-t border-slate-800 flex justify-between items-center text-[10px] text-slate-500 print-text-dark">
+                        <span class="flex items-center"><i class="fa-solid fa-truck text-cyan-400 mr-1.5"></i> 우체국 익일 무료배송</span>
+                        <span class="flex items-center"><i class="fa-solid fa-shield text-cyan-400 mr-1.5"></i> 3년 품질보증 보증서 동봉</span>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- COMPACT FOOTER -->
+    <footer class="text-center py-6 text-[11px] text-slate-600 mt-12 no-print border-t border-slate-900 max-w-7xl mx-auto w-full">
+        <p>© 2026 M-ARMOR Premium Protective Films. All rights reserved.</p>
+    </footer>
+
+    <!-- SUCCESS TOAST DIALOG -->
+    <div id="toast-modal" class="fixed bottom-6 right-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-2xl z-50 transform translate-y-24 opacity-0 transition-all duration-300 flex items-center space-x-4 max-w-sm">
+        <div class="w-10 h-10 bg-cyan-500/10 border border-cyan-500/30 rounded-full flex items-center justify-center text-cyan-400">
+            <i class="fa-solid fa-circle-check text-xl"></i>
+        </div>
+        <div>
+            <h5 id="toast-title" class="text-sm font-bold text-white">알림</h5>
+            <p id="toast-body" class="text-xs text-slate-400 mt-0.5">선택 항목이 반영되었습니다.</p>
+        </div>
+    </div>
+
+    <!-- MAIN INTERACTION LOGIC -->
+    <script>
+        // PPF parts configuration matching the blueprint
+        const ppfParts = [
+            { 
+                id: 'hood', 
+                name: '본네트 풀커버 (Hood)', 
+                price: 56650, 
+                description: '전방 스톤칩(돌빵) 최다 타격 부위, 극도로 단단한 방패막', 
+                difficulty: '상',
+                // Coordinates mapping for image_93f2ba.png (2nd image) sprite display
+                spritePos: 'right 0px bottom -10px',
+                spriteSize: '160%'
+            },
+            { 
+                id: 'headlamp', 
+                name: '헤드램프 좌우 (Headlamp L/R)', 
+                price: 18700, 
+                description: '야간 주행 이물질 및 스톤칩에 의한 고가 라이트 하우징 기스 방지', 
+                difficulty: '중',
+                spritePos: '15% 58%',
+                spriteSize: '400%'
+            },
+            { 
+                id: 'bumper', 
+                name: '프론트 범퍼 코너 좌우 (Bumper L/R)', 
+                price: 31460, 
+                description: '좁은 주차장이나 보도블록 연석 쓸림 걱정 원천 봉쇄', 
+                difficulty: '중상',
+                spritePos: '0px 75%',
+                spriteSize: '300%'
+            },
+            { 
+                id: 'mirror', 
+                name: '사이드미러 커버 좌우 (Mirror L/R)', 
+                price: 6600, 
+                description: '돌출된 스포티 미러를 가볍게 덮어 날아오는 돌빵 안심 보호', 
+                difficulty: '중',
+                spritePos: '8% 15%',
+                spriteSize: '450%'
+            },
+            { 
+                id: 'pillar', 
+                name: '필러 라인 세트 (L/R Pillar)', 
+                price: 7590, 
+                description: '스치기만 해도 기스 나는 하이그로시 필러 스크래치 완전 해방', 
+                difficulty: '하중',
+                spritePos: '67% 12%',
+                spriteSize: '320%'
+            },
+            { 
+                id: 'doorlow', 
+                name: '도어 하부 가니쉬 세트 (Door Low)', 
+                price: 20240, 
+                description: '승하차 시 구두 뒷굽이나 발끝으로 타격하기 쉬운 부위 완벽 가드', 
+                difficulty: '하중',
+                spritePos: '68% 38%',
+                spriteSize: '240%'
+            },
+            { 
+                id: 'gascap', 
+                name: '주유구 커버 & 하단 (Gas Cap)', 
+                price: 2750, 
+                description: '주유 시 터치 스크래치와 노즐 타격에 대비한 주유구 풀케어', 
+                difficulty: '하',
+                spritePos: '23% 11%',
+                spriteSize: '550%'
+            },
+            { 
+                id: 'doorcup', 
+                name: '도어컵 손잡이 안쪽 (Door Cup)', 
+                price: 2420, 
+                description: '문을 열 때마다 불가피하게 발생하는 미세 손톱 기스 방지', 
+                difficulty: '하',
+                spritePos: '23% 30%',
+                spriteSize: '550%'
+            }
+        ];
+
+        // Active selection state matching image_9deba1.png initial checks
+        let selectedParts = new Set(['headlamp', 'mirror', 'gascap', 'doorcup']); 
+
+        // Live discount steps
+        const discountConfig = {
+            3: 10,  // 3개 이상 선택 시 10% 할인
+            5: 15,  // 5개 이상 선택 시 15% 할인
+            7: 25   // 7개 이상 선택 시 25% 할인
+        };
+
+        // Render part rows with dynamic CAD thumbnail previewing
+        function renderPartsList() {
+            const container = document.getElementById('parts-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            ppfParts.forEach(part => {
+                const isChecked = selectedParts.has(part.id);
+                const difficultyColor = part.difficulty === '상' ? 'text-red-400 bg-red-500/10 border-red-500/20' : 
+                                        part.difficulty === '중상' || part.difficulty === '중' ? 'text-amber-400 bg-amber-500/10 border-amber-500/20' :
+                                        'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
+                
+                const card = document.createElement('div');
+                card.className = `flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border transition-all duration-300 cursor-pointer ${
+                    isChecked 
+                    ? 'bg-slate-900 border-cyan-500/60 shadow-lg shadow-cyan-500/5' 
+                    : 'bg-slate-950/40 border-slate-800/80 hover:border-slate-700/80'
+                }`;
+                card.onclick = () => togglePart(part.id);
+
+                card.innerHTML = `
+                    <div class="flex items-start space-x-3.5 flex-1">
+                        <div class="mt-1">
+                            <input type="checkbox" id="chk-${part.id}" ${isChecked ? 'checked' : ''} class="w-4 h-4 rounded border-slate-700 bg-slate-950 text-cyan-500 focus:ring-cyan-500/20 focus:ring-2 focus:ring-offset-0 transition-all cursor-pointer">
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label for="chk-${part.id}" class="font-bold text-white text-sm sm:text-base cursor-pointer hover:text-cyan-400 transition-colors">${part.name}</label>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 border rounded ${difficultyColor}">시공난이도: ${part.difficulty}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1 font-light leading-relaxed">${part.description}</p>
+                            
+                            <!-- Dynamic 2번 이미지 (image_93f2ba.png) CAD 조각 실시간 시각화 -->
+                            <div class="mt-2.5 transition-all duration-300 overflow-hidden ${isChecked ? 'h-14 opacity-100' : 'h-0 opacity-0'} flex items-center gap-2">
+                                <div class="w-14 h-11 rounded bg-slate-950 cad-pattern-sprite" style="background-position: ${part.spritePos}; background-size: ${part.spriteSize};"></div>
+                                <span class="text-[10px] text-cyan-400/80 bg-cyan-500/5 border border-cyan-500/10 px-2 py-1 rounded">
+                                    <i class="fa-solid fa-scissors mr-1"></i> 도면 실물 재단 패턴
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 sm:mt-0 text-left sm:text-right flex sm:flex-col justify-between items-center sm:items-end w-full sm:w-auto border-t border-slate-800/60 sm:border-t-0 pt-2.5 sm:pt-0">
+                        <span class="text-xs text-slate-500 sm:hidden">단품가</span>
+                        <span class="font-montserrat font-bold text-sm sm:text-base text-slate-200">${part.price.toLocaleString()}원</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            calculatePrice();
+        }
+
+        // Toggle part selection
+        function togglePart(partId) {
+            if (selectedParts.has(partId)) {
+                selectedParts.delete(partId);
+            } else {
+                selectedParts.add(partId);
+            }
+            renderPartsList();
+            updateMappingHighlights();
+        }
+
+        // Select all / Clear all
+        function selectAllParts(shouldSelectAll) {
+            if (shouldSelectAll) {
+                ppfParts.forEach(p => selectedParts.add(p.id));
+            } else {
+                selectedParts.clear();
+            }
+            renderPartsList();
+            updateMappingHighlights();
+        }
+
+        // Sync visual glows on HUD SVGs based on checklists
+        function updateMappingHighlights() {
+            ppfParts.forEach(part => {
+                const isSelected = selectedParts.has(part.id);
+
+                // Map specific parts to front view paths
+                const carFrontPaths = {
+                    hood: ['car-hud-hood'],
+                    headlamp: ['car-hud-headlamp-l', 'car-hud-headlamp-r'],
+                    bumper: ['car-hud-bumper-l', 'car-hud-bumper-r'],
+                    mirror: ['car-hud-mirror-l', 'car-hud-mirror-r'],
+                    pillar: ['car-hud-pillar']
+                };
+
+                // Map specific parts to side view paths
+                const carSidePaths = {
+                    hood: ['car-hud-side-hood'],
+                    mirror: ['car-hud-side-mirror'],
+                    gascap: ['car-hud-side-gascap'],
+                    doorcup: ['car-hud-side-doorcup'],
+                    doorlow: ['car-hud-side-doorlow']
+                };
+
+                // Front locator paths toggle
+                if (carFrontPaths[part.id]) {
+                    carFrontPaths[part.id].forEach(pathId => {
+                        const pEl = document.getElementById(pathId);
+                        if (pEl) {
+                            if (isSelected) pEl.classList.add('activated');
+                            else pEl.classList.remove('activated');
+                        }
+                    });
+                }
+
+                // Side locator paths toggle
+                if (carSidePaths[part.id]) {
+                    carSidePaths[part.id].forEach(pathId => {
+                        const pEl = document.getElementById(pathId);
+                        if (pEl) {
+                            if (isSelected) pEl.classList.add('activated');
+                            else pEl.classList.remove('activated');
+                        }
+                    });
+                }
+            });
+        }
+
+        // Calculate pricing live
+        function calculatePrice() {
+            let totalOriginal = 0;
+            let count = selectedParts.size;
+
+            ppfParts.forEach(part => {
+                if (selectedParts.has(part.id)) {
+                    totalOriginal += part.price;
+                }
+            });
+
+            // Read dynamic discount rate
+            let discountRate = 0;
+            if (count >= 7) {
+                discountRate = discountConfig[7] / 100;
+            } else if (count >= 5) {
+                discountRate = discountConfig[5] / 100;
+            } else if (count >= 3) {
+                discountRate = discountConfig[3] / 100;
+            }
+
+            let discountAmount = Math.floor(totalOriginal * discountRate);
+            let finalPrice = totalOriginal - discountAmount;
+
+            // Render stats
+            const countEl = document.getElementById('selected-count');
+            const origPriceEl = document.getElementById('original-price');
+            const discountAmtEl = document.getElementById('discount-amount');
+            const finalPriceEl = document.getElementById('final-price');
+
+            if (countEl) countEl.innerText = `${count}개 부위`;
+            if (origPriceEl) origPriceEl.innerText = `${totalOriginal.toLocaleString()}원`;
+            if (discountAmtEl) {
+                discountAmtEl.innerText = `-${discountAmount.toLocaleString()}원 (${(discountRate*100).toFixed(0)}%)`;
+            }
+            if (finalPriceEl) finalPriceEl.innerText = `${finalPrice.toLocaleString()}원`;
+        }
+
+        // Toast trigger helper
+        function showToast(title, message) {
+            const toast = document.getElementById('toast-modal');
+            const toastTitle = document.getElementById('toast-title');
+            const toastBody = document.getElementById('toast-body');
+
+            if (toastTitle) toastTitle.innerText = title;
+            if (toastBody) toastBody.innerText = message;
+
+            if (toast) {
+                toast.classList.remove('translate-y-24', 'opacity-0');
+                toast.classList.add('translate-y-0', 'opacity-100');
+
+                setTimeout(() => {
+                    toast.classList.remove('translate-y-0', 'opacity-100');
+                    toast.classList.add('translate-y-24', 'opacity-0');
+                }, 2800);
+            }
+        }
+
+        // Initializer
+        window.onload = function() {
+            renderPartsList();
+            updateMappingHighlights();
+        }
+    </script>
+</body>
+</html>
